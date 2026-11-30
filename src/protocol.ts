@@ -235,6 +235,8 @@ export type AgentView = {
   unreadMail?: number
   /** Runtime only: when (ms) the newest unread mail arrived. */
   mailSince?: number
+  /** Runtime only: it has sent a message to a worker's dispatch, so it coordinates a run. */
+  coordinator?: boolean
   /** Each change of state in the last two hours, oldest first. */
   history: { state: AgentState; at: number }[]
 }

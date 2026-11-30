@@ -59,7 +59,7 @@ import {
   type NotificationPolicy,
   type TransitionCandidate
 } from './notifications'
-import { hasCoordinator, orchestrationFacts } from './orchestration'
+import { orchestrationFacts } from './orchestration'
 import { cli, environmentTarget } from './roster'
 import { createReader } from './transcript'
 import { createUsageCounter, dayOf } from './usage'
@@ -417,10 +417,11 @@ export default function activate(orca: OrcaWorkerApi): void {
     lookTimer = undefined
     looking = true
     lookedAt = Date.now()
-    const inboxWanted = office.agents.size === 0 || hasCoordinator([...office.agents.values()])
-    const [worktrees, inbox] = await Promise.all([
+    const [worktrees, inbox, workers, terminalRows] = await Promise.all([
       cli.roster().catch(() => null),
-      inboxWanted ? cli.inbox().catch(() => null) : null
+      cli.inbox().catch(() => null),
+      cli.workers().catch(() => null),
+      cli.terminals().catch(() => null)
     ])
     if (stopped) return
     if (worktrees) {
@@ -446,7 +447,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
     else office.rostered = false
     const listedAgents = [...office.agents.values()]
-    office.orchestration = hasCoordinator(listedAgents) ? orchestrationFacts(inbox, listedAgents) : new Map()
+    office.orchestration = orchestrationFacts(inbox, listedAgents, { workers: workers ?? [], terminals: terminalRows ?? [] })
     await enrich().catch((error) => orca.log(`enrich: ${error}`))
     looking = false
     if (stopped) return

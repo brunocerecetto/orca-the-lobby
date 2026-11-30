@@ -3,11 +3,13 @@ import type { AgentView } from '../src/protocol'
 export const BOSS_NAME = 'MR.Boss'
 
 const FRIENDLY_NAMES = [
-  'Alejandro', 'Beatriz', 'Carlos', 'Daniela', 'Emiliano', 'Fernanda', 'Gael', 'Hugo', 'Ximena', 'Jorge',
-  'Karla', 'Luis', 'Mariana', 'Nicolás', 'Octavio', 'Paola', 'Rodrigo', 'Sofía', 'Tomás', 'Valeria',
-  'Xóchitl', 'Yolanda', 'Zoe', 'Andrés', 'Brenda', 'César', 'Diego', 'Elena', 'Francisco', 'Guadalupe',
-  'Héctor', 'Isabel', 'Javier', 'Lupita', 'Miguel', 'Natalia', 'Óscar', 'Patricia', 'Ricardo', 'Sergio',
-  'Tania', 'Ulises', 'Verónica', 'Adriana', 'Bruno', 'Camila', 'Dante', 'Esperanza', 'Fabián', 'Gloria'
+  'José Guadalupe', 'Juan Pablo', 'Cuauhtémoc', 'Jesús', 'José Luis', 'Pancho', 'Guadalupe', 'Moctezuma',
+  'Chuy', 'José María', 'Xóchitl', 'Socorro', 'Lupita', 'Itzel', 'Citlali', 'Quetzalcóatl',
+  'Emiliano', 'Maximiliano', 'Santiago', 'Alejandro', 'Berenice', 'Esmeralda', 'María Fernanda', 'Frida',
+  'Yolanda', 'Genoveva', 'Carmelita', 'Juan Carlos', 'Rigoberto', 'Margarito', 'Ezequiel', 'Rogelio',
+  'Armando', 'Octavio', 'Valentín', 'Hilario', 'Brayan', 'Kevin', 'Brandon', 'Yahir',
+  'Fernanda', 'Nayeli', 'Tonantzin', 'Marisol', 'Alejandra', 'Fátima', 'Consuelo', 'Dolores',
+  'Ernesto', 'Genaro'
 ]
 
 const hash = (text: string): number => {
@@ -24,11 +26,14 @@ export function readAgentNames(value: unknown): Map<string, string> {
   )
 }
 
-/** Agents that others report as their parent, by the same links the Activity org chart draws. */
+/** Agents that others report as their parent, by the same links the Activity org chart draws, agents the worker
+ *  saw writing to a dispatch, and a lone agent: with nobody else in the office it is the one coordinating. */
 export function coordinatorIds(agents: readonly AgentView[]): Set<string> {
   const listed = new Set(agents.map((agent) => agent.id))
   const bosses = new Set<string>()
+  if (agents.length === 1) bosses.add(agents[0].id)
   for (const agent of agents) {
+    if (agent.coordinator) bosses.add(agent.id)
     if (agent.parentId && agent.parentId !== agent.id && listed.has(agent.parentId)) bosses.add(agent.parentId)
     if ((agent.family ?? []).some((child) => child.kind === 'agent' && child.id !== agent.id && listed.has(child.id))) bosses.add(agent.id)
   }
