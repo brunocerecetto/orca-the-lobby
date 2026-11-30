@@ -154,7 +154,7 @@ const SIGN_PX = 12
 const NAME_PX = 11
 const RADIUS = 5
 /** Speech bubbles: the text is sized in screen pixels like the other text. */
-const BUBBLE_PX = 10
+const BUBBLE_PX = 12
 /** How long a finished agent's last words stay over its head. */
 export const BUBBLE_MS = 20_000
 /** Office pixels a second. */
@@ -911,7 +911,9 @@ export type BubbleTone = 'need' | 'stuck' | 'failed' | 'mail' | 'done'
 export type Bubble = { text: string; tone: BubbleTone; since: number }
 export type PlacedBubble = Bubble & {
   agentId: string
-  /** In office pixels, the body only; the tail hangs one pixel below. */
+  /** What is shown, one entry per line; `text` is these joined with a space. */
+  lines: string[]
+  /** In office pixels, the body only; the tail hangs `BUBBLE_TAIL` pixels below. */
   left: number
   top: number
   width: number
@@ -1010,9 +1012,38 @@ export function fitText(text: string, max: number, measure: (text: string) => nu
 
 const BUBBLE_RANK: Record<BubbleTone, number> = { need: 0, failed: 1, stuck: 2, mail: 3, done: 4 }
 
-/** How tall a bubble is, in office pixels. */
-export const bubbleHeight = (scale: number): number => Math.ceil((BUBBLE_PX + 6) / scale)
-const bubblePad = (scale: number): number => 1 + Math.ceil(3 / scale)
+const BUBBLE_TAIL = 2
+const BUBBLE_MAX_WIDTH = 140
+const BUBBLE_LINE_PX = BUBBLE_PX + 2
+
+/** How tall a bubble of `lines` lines is, in office pixels. */
+export const bubbleHeight = (scale: number, lines = 1): number => Math.ceil((BUBBLE_PX + 8 + (lines - 1) * BUBBLE_LINE_PX) / scale)
+const bubblePad = (scale: number): number => 1 + Math.ceil(4 / scale)
+
+const wrapped = new Map<string, string[]>()
+
+/** The text on at most two lines: wrapped on spaces, and only the second line is cut. A first word
+ *  wider than the line is cut on its own and the rest goes on the second. Remembered per `font`,
+ *  like `fitText`. */
+function wrapText(text: string, max: number, measure: (text: string) => number, font?: string): string[] {
+  const key = font === undefined ? '' : `${font}\n${max}\n${text}`
+  const known = font === undefined ? undefined : wrapped.get(key)
+  if (known !== undefined) return known
+  let result = [text]
+  if (measure(text) > max) {
+    const words = text.split(' ')
+    let count = 1
+    while (count < words.length && measure(words.slice(0, count + 1).join(' ')) <= max) count++
+    const first = words.slice(0, count).join(' ')
+    result = count === 1 && measure(first) > max ? [fitText(first, max, measure, font)] : [first]
+    if (count < words.length) result.push(fitText(words.slice(count).join(' '), max, measure, font))
+  }
+  if (font !== undefined) {
+    if (wrapped.size >= FITTED_MAX) wrapped.clear()
+    wrapped.set(key, result)
+  }
+  return result
+}
 
 /** Where each bubble goes: centred over its character, kept inside the room and under the sign.
  *  Bubbles that would cover a more important one slide sideways, still over their character, or
@@ -1028,9 +1059,8 @@ export function placeBubbles(
 ): PlacedBubble[] {
   const margin = 2
   const gap = 1
-  const height = bubbleHeight(scale)
   const pad = bubblePad(scale)
-  const widest = Math.min(width - 2 * margin, Math.max(48, Math.round(width * 0.7)), 100)
+  const widest = Math.min(width - 2 * margin, Math.max(48, Math.round(width * 0.7)), BUBBLE_MAX_WIDTH)
   const minTop = room.top + room.head + 2
   const placed: PlacedBubble[] = []
   const talking = actors
@@ -1040,8 +1070,9 @@ export function placeBubbles(
   for (const { actor, bubble } of talking) {
     // Someone still queued behind the door speaks from the doorway.
     const x = Math.min(width - margin - 4, Math.max(margin + 4, actor.x))
-    const text = fitText(bubble.text, widest - 2 * pad, measure, font)
-    const size = Math.min(widest, Math.ceil(measure(text)) + 2 * pad)
+    const lines = wrapText(bubble.text, widest - 2 * pad, measure, font)
+    const height = bubbleHeight(scale, lines.length)
+    const size = Math.min(widest, Math.ceil(Math.max(...lines.map(measure))) + 2 * pad)
     const top = Math.max(minTop, Math.round(actor.y) - 19 - height)
     const centered = Math.min(width - margin - size, Math.max(margin, Math.round(x - size / 2)))
     const lefts = [centered, ...placed.flatMap((other) => [other.left - gap - size, other.left + other.width + gap])]
@@ -1051,13 +1082,14 @@ export function placeBubbles(
     const left = lefts.find((candidate) =>
       !placed.some((other) =>
         candidate < other.left + other.width + gap && other.left < candidate + size + gap &&
-        top < other.top + other.height + 1 + gap && other.top < top + height + 1 + gap
+        top < other.top + other.height + BUBBLE_TAIL + gap && other.top < top + height + BUBBLE_TAIL + gap
       )
     )
     if (left === undefined) continue
     placed.push({
       ...bubble,
-      text,
+      text: lines.join(' '),
+      lines,
       agentId: actor.agentId,
       left,
       top,
@@ -1071,7 +1103,7 @@ export function placeBubbles(
 
 /** The agent whose bubble is under an office pixel. */
 export function pickBubble(bubbles: PlacedBubble[], x: number, y: number): string | null {
-  const hit = bubbles.find((item) => x >= item.left && x < item.left + item.width && y >= item.top && y < item.top + item.height + 1)
+  const hit = bubbles.find((item) => x >= item.left && x < item.left + item.width && y >= item.top && y < item.top + item.height + BUBBLE_TAIL)
   return hit?.agentId ?? null
 }
 
@@ -1089,16 +1121,23 @@ function drawBubble(ctx: CanvasRenderingContext2D, rect: Rect, item: PlacedBubbl
   const top = item.top + dy
   const { fill, text } = bubbleColors(item.tone)
   const ink = '#25283a'
+  const shadow = 'rgba(0,0,0,0.25)'
+  rect(left + 2, top + 1, width - 2, height, shadow)
+  rect(left + 1, top + 2, width, height - 2, shadow)
+  rect(item.tail + 1, top + height + BUBBLE_TAIL, 2, 1, shadow)
   rect(left + 1, top, width - 2, height, ink)
   rect(left, top + 1, width, height - 2, ink)
   rect(left + 1, top + 1, width - 2, height - 2, fill)
-  rect(item.tail, top + height - 1, 2, 1, fill)
-  rect(item.tail, top + height, 2, 1, ink)
-  ctx.font = `600 ${BUBBLE_PX / scale}px system-ui, sans-serif`
+  rect(item.tail, top + height - 1, 2, 2, fill)
+  rect(item.tail, top + height + 1, 2, 1, ink)
+  ctx.font = `700 ${BUBBLE_PX / scale}px system-ui, sans-serif`
   ctx.fillStyle = text
   // On whole screen pixels, so the letters stay sharp.
   const across = (value: number): number => Math.round(value * scale) / scale
-  ctx.fillText(item.text, across(left + (width - ctx.measureText(item.text).width) / 2), across(top + height / 2 + (BUBBLE_PX * 0.36) / scale))
+  item.lines.forEach((line, index) => {
+    const middle = top + height / 2 + (index - (item.lines.length - 1) / 2) * (BUBBLE_LINE_PX / scale)
+    ctx.fillText(line, across(left + (width - ctx.measureText(line).width) / 2), across(middle + (BUBBLE_PX * 0.36) / scale))
+  })
 }
 
 export type View = {
@@ -1311,7 +1350,7 @@ export function draw(ctx: CanvasRenderingContext2D, view: View): PlacedBubble[] 
     }
 
     // Whoever speaks has no thought icon: one thing over a head at a time.
-    ctx.font = `600 ${BUBBLE_PX / scale}px system-ui, sans-serif`
+    ctx.font = `700 ${BUBBLE_PX / scale}px system-ui, sans-serif`
     const spoken = view.bubbles
       ? placeBubbles(room, actors, view.bubbles, width, scale, (text) => ctx.measureText(text).width, ctx.font)
       : []

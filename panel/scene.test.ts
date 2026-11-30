@@ -430,11 +430,14 @@ test('bubbles sit inside the room, under the sign, over their speaker and clear 
         const actor = actors.get(item.agentId)!
         assert.ok(item.left >= 0 && item.left + item.width <= width, `${width}px bubble inside the room`)
         assert.ok(item.top >= room.top + room.head, `${width}px bubble clear of the sign`)
-        assert.ok(item.top + item.height + 1 <= actor.y - 16, `${width}px bubble above its speaker's head`)
-        assert.equal(item.height, bubbleHeight(scale))
+        assert.ok(item.top + item.height + 2 <= actor.y - 16, `${width}px bubble above its speaker's head`)
+        assert.ok(item.width <= 140, `${width}px bubble at most 140 wide`)
+        assert.equal(item.height, bubbleHeight(scale, item.lines.length))
+        assert.ok(item.lines.length >= 1 && item.lines.length <= 2)
+        assert.equal(item.text, item.lines.join(' '))
         assert.ok(actor.x >= item.left && actor.x <= item.left + item.width, `${width}px bubble stays over its speaker`)
         assert.ok(item.tail >= item.left && item.tail + 2 <= item.left + item.width)
-        assert.ok(measure(item.text) + 2 <= item.width, `${width}px text fits its bubble: ${item.text}`)
+        for (const line of item.lines) assert.ok(measure(line) + 2 <= item.width, `${width}px line fits its bubble: ${line}`)
         assert.ok(item.text === bubbles.get(item.agentId)!.text || item.text.endsWith('…'))
       }
       for (let first = 0; first < placed.length; first++) {
@@ -447,6 +450,35 @@ test('bubbles sit inside the room, under the sign, over their speaker and clear 
       }
     }
   }
+})
+
+test('a long reply wraps onto two lines and only the second is cut; short text stays on one', () => {
+  const measure = (text: string): number => text.length * 3
+  const place = (text: string): ReturnType<typeof placeBubbles>[number] => {
+    const [width, scale] = [208, 2]
+    const one = { ...finished('aa', { reply: text }), projectId: 'p' }
+    const room = layout(office([one]), width, scale, new Map()).rooms[0]
+    const actors = new Map<string, Actor>()
+    step(actors, [room], width, NOW, 0, true)
+    return placeBubbles(room, [...actors.values()], new Map([['aa', bubbleFor(one, NOW, 20)!]]), width, scale, measure)[0]
+  }
+  const short = place('All done')
+  assert.deepEqual(short.lines, ['All done'])
+  const two = place('Rewrote the whole scene so every bubble fits the narrow panel')
+  assert.equal(two.lines.length, 2)
+  assert.equal(two.lines[0].endsWith('…'), false)
+  assert.equal(two.height, bubbleHeight(2, 2))
+  const cut = place('Rewrote the whole scene so every bubble fits the narrowest panel and then some more words follow after that '.repeat(2))
+  assert.equal(cut.lines.length, 2)
+  assert.equal(cut.lines[0].endsWith('…'), false)
+  assert.ok(cut.lines[1].endsWith('…'))
+  const word = place('Supercalifragilisticexpialidocious'.repeat(6))
+  assert.equal(word.lines.length, 1)
+  assert.ok(word.lines[0].endsWith('…'))
+  const long = place(`${'Supercalifragilisticexpialidocious'.repeat(6)} and the rest`)
+  assert.equal(long.lines.length, 2)
+  assert.ok(long.lines[0].endsWith('…'))
+  assert.equal(long.lines[1], 'and the rest')
 })
 
 test('when bubbles collide the one that matters stays, and each person speaks once', () => {
@@ -469,9 +501,10 @@ test('when bubbles collide the one that matters stays, and each person speaks on
 })
 
 test('a click on a bubble belongs to its speaker', () => {
-  const placed = [{ agentId: 'x', text: 'Hi', tone: 'done' as const, since: 0, left: 10, top: 20, width: 20, height: 8, tail: 18 }]
+  const placed = [{ agentId: 'x', text: 'Hi', lines: ['Hi'], tone: 'done' as const, since: 0, left: 10, top: 20, width: 20, height: 8, tail: 18 }]
   assert.equal(pickBubble(placed, 15, 24), 'x')
   assert.equal(pickBubble(placed, 15, 28.5), 'x', 'the tail counts')
+  assert.equal(pickBubble(placed, 15, 29.5), 'x', 'down to the last tail row')
   assert.equal(pickBubble(placed, 9, 24), null)
   assert.equal(pickBubble(placed, 15, 30), null)
 })
