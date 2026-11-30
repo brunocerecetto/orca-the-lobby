@@ -522,6 +522,20 @@ test('MR.Boss sits at his own spot below the worker rows and the workers keep th
   }
 })
 
+test('a boss who is done stays at the boss desk, idle, and never goes for coffee', () => {
+  const boss = agent('boss', 'done')
+  const names = new Map([[boss.id, BOSS_NAME]])
+  const room = layout(office([agent('w', 'working'), boss]), 190, 2, new Map(), names).rooms[0]
+  assert.equal(room.bossDesks.length, 1)
+  assert.deepEqual(room.seated.map((a) => a.id), ['w'])
+  const actors = new Map<string, Actor>()
+  step(actors, [room], 190, 100, 0, true)
+  const spot = room.bossDesks[0]
+  assert.deepEqual({ x: actors.get('boss')!.goal.x, y: actors.get('boss')!.goal.y }, { x: spot.x + 8, y: spot.y + 5 })
+  assert.equal(actors.get('boss')!.pose, 'idle')
+  assert.equal(actors.get('boss')!.seated, true)
+})
+
 test('without a boss the layout has no boss strip, and each boss gets a spot', () => {
   const workers = Array.from({ length: 4 }, (_, index) => agent(`w-${index}`, 'working'))
   const room = layout(office(workers), 190, 2, new Map(), new Map()).rooms[0]
@@ -530,7 +544,7 @@ test('without a boss the layout has no boss strip, and each boss gets a spot', (
   const bosses = [agent('b1', 'working'), agent('b2', 'blocked'), agent('b3', 'done')]
   const names = new Map(bosses.map((boss) => [boss.id, BOSS_NAME]))
   const many = layout(office([...workers, ...bosses]), 190, 2, new Map(), names).rooms[0]
-  assert.equal(many.bossDesks.length, 2, 'a boss who finished goes for coffee instead')
+  assert.equal(many.bossDesks.length, 3, 'a boss who finished keeps his desk')
   const [a, b] = many.bossDesks
   assert.ok(Math.abs(a.x - b.x) >= 22 || a.y !== b.y)
 })

@@ -27,7 +27,7 @@ export type Room = {
   agents: AgentView[]
   /** Non-finished agents other than the boss, in their permanent desk order. */
   seated: AgentView[]
-  /** Non-finished MR.Boss agents; each has the spot of the same index in `bossDesks`. */
+  /** MR.Boss agents in any state; each has the spot of the same index in `bossDesks`. */
   bosses: AgentView[]
   /** The bosses' own desks, in a strip below the workers' rows; empty without a boss. */
   bossDesks: Point[]
@@ -466,7 +466,7 @@ export function layout(
     const active = agents.filter((agent) => agent.state !== 'done').sort((a, b) => a.id.localeCompare(b.id))
     const isBoss = (agent: AgentView): boolean => displayNames?.get(agent.id) === BOSS_NAME
     const seated = active.filter((agent) => !isBoss(agent))
-    const bosses = active.filter(isBoss)
+    const bosses = agents.filter(isBoss).sort((a, b) => a.id.localeCompare(b.id))
     const collapsed = folded.get(id) ?? false
     const furniture = wallFurniture(width)
     const coffee = furniture.find((item) => item.name === 'coffee')!
@@ -562,7 +562,7 @@ function wantedIn(room: Room, width: number, now: number): Wanted[] {
   const wanted: Wanted[] = []
   if (room.collapsed) return wanted
   const coffeeWishes = room.agents
-    .filter((agent) => agent.state === 'done')
+    .filter((agent) => agent.state === 'done' && !room.bosses.includes(agent))
     .sort((a, b) => a.id.localeCompare(b.id))
     .slice(0, COFFEE)
   const seats = [
@@ -579,7 +579,9 @@ function wantedIn(room: Room, width: number, now: number): Wanted[] {
     }
     const call = shown(agent, now)
     const activity = observedActivity(agent, now)
-    const pose: Pose = agent.state === 'blocked'
+    const pose: Pose = agent.state === 'done'
+      ? 'idle'
+      : agent.state === 'blocked'
       ? 'hand'
       : agent.state === 'waiting'
         ? 'idle'

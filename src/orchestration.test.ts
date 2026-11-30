@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { hasCoordinator, orchestrationFacts, parseInbox, parseWorkers, type InboxRow } from './orchestration'
+import { orchestrationFacts, parseInbox, parseWorkers, type InboxRow } from './orchestration'
 
 const row = (id: string, over: Partial<InboxRow> = {}): InboxRow =>
   ({ id, type: 'status', to_handle: 'run:r1', run_id: 'r1', created_at: null, thread_id: null, read: 1, sender_pane_key: 'w-pane', from_handle: null, payload: null, ...over })
@@ -39,6 +39,8 @@ test('mail from a worker without a parent goes to the coordinator that dispatche
   const dispatch = row('d', { to_handle: 'dispatch:ctx', sender_pane_key: 'b-pane', run_id: 'r1' })
   const facts = orchestrationFacts([row('a', { read: 0 }), row('b', { read: 0, run_id: 'other' }), dispatch], orphans)
   assert.equal(facts.get('boss')?.unreadMail, 1)
+  assert.equal(facts.get('boss')?.coordinator, true)
+  assert.equal(facts.get('worker'), undefined)
   assert.equal(orchestrationFacts([row('a', { read: 0 })], orphans).size, 0)
 })
 
@@ -47,7 +49,7 @@ test('the parent wins over the dispatching coordinator', () => {
   const withOther = [...agents, { id: 'other', paneKey: 'x-pane', parentId: null }]
   const facts = orchestrationFacts([row('a', { read: 0 }), dispatch], withOther)
   assert.equal(facts.get('boss')?.unreadMail, 1)
-  assert.equal(facts.get('other'), undefined)
+  assert.equal(facts.get('other')?.unreadMail, undefined)
 })
 
 test('the facts carry when the newest unread mail and unanswered question arrived', () => {
@@ -57,12 +59,6 @@ test('the facts carry when the newest unread mail and unanswered question arrive
   ], agents)
   assert.equal(facts.get('boss')?.mailSince, 9000)
   assert.equal(facts.get('worker')?.questionSince, 7000)
-})
-
-test('hasCoordinator sees a parent or a family child among the listed agents', () => {
-  assert.equal(hasCoordinator(agents), true)
-  assert.equal(hasCoordinator([{ id: 'a', paneKey: 'p', parentId: null }, { id: 'b', paneKey: 'q', parentId: 'gone' }]), false)
-  assert.equal(hasCoordinator([{ id: 'a', paneKey: 'p', parentId: null, family: [{ kind: 'agent', id: 'b' } as never] }, { id: 'b', paneKey: 'q', parentId: null }]), true)
 })
 
 test('parseInbox reads result.messages and refuses anything else', () => {
@@ -124,4 +120,15 @@ test('parseWorkers reads dispatchId and terminal, and refuses anything else', ()
   const ok = JSON.stringify({ result: { workers: [{ dispatchId: 'd', terminal: 't', x: 1 }, { dispatchId: 'e' }, null] } })
   assert.deepEqual(parseWorkers(ok), [{ dispatchId: 'd', terminal: 't' }])
   for (const bad of [null, 'nope', '{}']) assert.equal(parseWorkers(bad), null)
+})
+
+test('a run: relay, a question, or a sender found only through its dispatch does not mark a coordinator', () => {
+  const orphans = [{ id: 'boss', paneKey: 'b-pane', parentId: null }, { id: 'worker', paneKey: 'w-pane', parentId: null, terminalId: 't' }]
+  const relay = row('r', { to_handle: 'dispatch:ctx', sender_pane_key: 'b-pane', from_handle: 'run:r1' })
+  const question = row('q', { type: 'question', to_handle: 'run:r1', sender_pane_key: 'b-pane' })
+  const scripted = row('s', { to_handle: 'dispatch:ctx', sender_pane_key: null, payload: JSON.stringify({ dispatchId: 'ctx' }) })
+  const links = { workers: [{ dispatchId: 'ctx', terminal: 't' }], terminals: [{ handle: 't', paneKey: 'w-pane' }] }
+  const facts = orchestrationFacts([relay, question, scripted], orphans, links)
+  assert.equal(facts.get('boss')?.coordinator, undefined)
+  assert.equal(facts.get('worker')?.coordinator, undefined)
 })

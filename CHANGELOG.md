@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- MR.Boss is any agent that has written to a worker's dispatch (or the only agent in the Office), stays at the boss desk even when done, and is recognized with no worker live.
+
 ## 1.3.0 — 2026-11-21
 
 - Add **Attention** for blocked agents, explicit failures and unread or newly observed completions, with Lobby-local **Reviewed** state that never changes Orca's unread or status data.
