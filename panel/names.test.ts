@@ -59,6 +59,13 @@ test('a coordinator is a listed agent another listed agent reports as its parent
   assert.deepEqual([...coordinatorIds(agents)].sort(), ['boss-a', 'boss-b'])
 })
 
+test('a coordinator is also an agent flagged by the worker, and a lone agent is the boss', () => {
+  const flagged = { ...agentOf('flagged'), coordinator: true } as AgentView
+  assert.deepEqual([...coordinatorIds([flagged, agentOf('a'), agentOf('b')])], ['flagged'])
+  assert.deepEqual([...coordinatorIds([agentOf('alone')])], ['alone'])
+  assert.deepEqual([...coordinatorIds([])], [])
+})
+
 test('every coordinator is MR.Boss and takes no slot from the friendly names', () => {
   const ids = ['boss-a', 'boss-b', 'worker-1', 'worker-2']
   const names = assignAgentNames(ids, new Map(), new Set(['boss-a', 'boss-b']))

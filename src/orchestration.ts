@@ -22,17 +22,9 @@ export type WorkerRow = { dispatchId: string; terminal: string }
 /** What turns a message's sender into a terminal: Orca's terminals and its workers. */
 export type SenderLinks = { terminals: readonly TerminalRow[]; workers: readonly WorkerRow[] }
 
-export type OrchestrationFacts = { pendingQuestion?: boolean; questionSince?: number; unreadMail?: number; mailSince?: number }
+export type OrchestrationFacts = { pendingQuestion?: boolean; questionSince?: number; unreadMail?: number; mailSince?: number; coordinator?: true }
 
 type Listed = Pick<AgentView, 'id' | 'paneKey' | 'parentId'> & { family?: AgentView['family']; terminalId?: AgentView['terminalId'] }
-
-/** Whether anyone listed leads someone listed; with no coordinator the inbox has nothing to attribute. */
-export const hasCoordinator = (agents: readonly Listed[]): boolean => {
-  const listed = new Set(agents.map((agent) => agent.id))
-  return agents.some((agent) =>
-    (agent.parentId && agent.parentId !== agent.id && listed.has(agent.parentId)) ||
-    (agent.family ?? []).some((child) => child.kind === 'agent' && child.id !== agent.id && listed.has(child.id)))
-}
 
 export function parseInbox(output: string | null): InboxRow[] | null {
   try {
@@ -137,6 +129,8 @@ export function orchestrationFacts(
   for (const row of rows) {
     const sender = senderOf(row)
     if (!sender) continue
+    // Only a sender named by its own pane or terminal: the dispatch fallback resolves to the addressed worker itself.
+    if (row.to_handle.startsWith('dispatch:') && !row.from_handle?.startsWith('run:') && (row.sender_pane_key || row.from_handle?.startsWith('term_'))) touch(sender.id).coordinator = true
     if (row.type === 'question' && !isAnswered(row, rows)) {
       const fact = touch(sender.id)
       fact.pendingQuestion = true

@@ -2443,19 +2443,18 @@ test('the inbox facts reach the panel snapshot, and a failing inbox clears them'
   }
 })
 
-test('the inbox is asked once for an empty office, then not while nobody listed leads anyone', async () => {
-  listed = [{ path: '/solo', agents: [{ paneKey: 'p1', state: 'working' }, { paneKey: 'p2', state: 'working' }] }]
-  let asked = 0
-  const original = cli.inbox
-  cli.inbox = async () => (asked++, inbox)
+test('an agent that wrote to a dispatch is flagged a coordinator with no parent links and no unread mail', async () => {
+  listed = [{ path: '/solo', agents: [{ paneKey: 'p1', state: 'done' }, { paneKey: 'p2', state: 'working' }] }]
+  inbox = [{ id: 'm1', type: 'steer', to_handle: 'dispatch:d1', run_id: 'r1', created_at: 4000, thread_id: null, read: 1, sender_pane_key: 'p1' } as never]
   const worker = await mountWorker(main, { host: mockHost() })
   try {
-    await waitUntil('agents listed', async () => (await worker.request('office.snapshot')).agents.length === 2)
-    await new Promise((resolve) => setTimeout(resolve, 3500))
-    assert.equal(asked, 1)
+    await waitUntil('agents listed', async () => (await worker.request('office.snapshot')).agents.some((agent) => agent.coordinator))
+    const agents = (await worker.request('office.snapshot')).agents
+    assert.equal(agents.find((agent) => agent.paneKey === 'p1')?.coordinator, true)
+    assert.equal(agents.find((agent) => agent.paneKey === 'p2')?.coordinator, undefined)
   } finally {
     await worker.deactivate()
-    cli.inbox = original
+    inbox = null
     listed = null
   }
 })

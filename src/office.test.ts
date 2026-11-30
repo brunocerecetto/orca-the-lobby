@@ -1007,10 +1007,10 @@ test('orchestration facts reach the panel but are never stored', () => {
   const office = createOffice()
   applyRoster(office, [{ path: '/a/one', agents: [{ paneKey: 'p1', state: 'working' }] }], 1000)
   const id = snapshot(office).agents[0].id
-  office.orchestration.set(id, { pendingQuestion: true, questionSince: 5, unreadMail: 2, mailSince: 6 })
+  office.orchestration.set(id, { pendingQuestion: true, questionSince: 5, unreadMail: 2, mailSince: 6, coordinator: true })
   const live = snapshot(office)
   assert.equal(forPanel(live).agents[0].pendingQuestion, true)
   assert.equal(forPanel(live).agents[0].unreadMail, 2)
   const stored = storable(live).agents[0]
-  assert.ok(!('pendingQuestion' in stored) && !('unreadMail' in stored) && !('questionSince' in stored) && !('mailSince' in stored))
+  assert.ok(!('pendingQuestion' in stored) && !('unreadMail' in stored) && !('questionSince' in stored) && !('mailSince' in stored) && !('coordinator' in stored))
 })

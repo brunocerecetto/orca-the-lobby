@@ -26,11 +26,14 @@ export function readAgentNames(value: unknown): Map<string, string> {
   )
 }
 
-/** Agents that others report as their parent, by the same links the Activity org chart draws. */
+/** Agents that others report as their parent, by the same links the Activity org chart draws, agents the worker
+ *  saw writing to a dispatch, and a lone agent: with nobody else in the office it is the one coordinating. */
 export function coordinatorIds(agents: readonly AgentView[]): Set<string> {
   const listed = new Set(agents.map((agent) => agent.id))
   const bosses = new Set<string>()
+  if (agents.length === 1) bosses.add(agents[0].id)
   for (const agent of agents) {
+    if (agent.coordinator) bosses.add(agent.id)
     if (agent.parentId && agent.parentId !== agent.id && listed.has(agent.parentId)) bosses.add(agent.parentId)
     if ((agent.family ?? []).some((child) => child.kind === 'agent' && child.id !== agent.id && listed.has(child.id))) bosses.add(agent.id)
   }
