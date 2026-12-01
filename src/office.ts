@@ -849,13 +849,18 @@ export function applyRoster(office: Office, worktrees: RosterWorktree[], now: nu
       }
     }
   }
+  const seated = new Set<string>()
   for (const agent of office.agents.values()) {
     if (!agent.paneKey || !listed.has(agent.paneKey)) {
       record(office, agent, { kind: 'disappeared', source: 'roster', coverage: 'sampled', observedAt: now }, `${now}`)
       rememberNotificationEpisode(office, agent, now)
       office.agents.delete(agent.id)
       office.rosterTools.delete(agent.id)
-    }
+    } else if (seated.has(agent.paneKey)) {
+      // A pane first seen by terminal id and later by pane key ends up twice; the roster updated the first.
+      office.agents.delete(agent.id)
+      office.rosterTools.delete(agent.id)
+    } else seated.add(agent.paneKey)
   }
   pruneNotificationEpisodes(office, now)
   resolveParents(office)
