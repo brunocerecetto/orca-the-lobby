@@ -27,7 +27,7 @@ export type Room = {
   agents: AgentView[]
   /** Non-finished agents other than the boss, in their permanent desk order. */
   seated: AgentView[]
-  /** MR.Boss agents in any state; each has the spot of the same index in `bossDesks`. */
+  /** Coordinator agents in any state; each has the spot of the same index in `bossDesks`. */
   bosses: AgentView[]
   /** The bosses' own desks, in a strip below the workers' rows; empty without a boss. */
   bossDesks: Point[]
@@ -62,6 +62,31 @@ export type Actor = Point &
 
 export type Palette = typeof NIGHT
 export type DayPeriod = 'night' | 'dawn' | 'morning' | 'day' | 'sunset' | 'evening'
+/** Window sky per hour: top, horizon, sun or moon, and an optional band between top and horizon. */
+type Sky = Record<DayPeriod, [string, string, string, string?]>
+
+const SUNSET_SKY: [string, string, string, string] = ['#2f4aa0', '#ffa24d', '#ffd24a', '#f0627a']
+const DAY_SKY: [string, string, string, string] = ['#3fa7f0', '#bfe6ff', '#fff4a8', '#7cc4f7']
+const DAWN_SKY: [string, string, string, string] = ['#6aa6e0', '#ffb98a', '#ffe08a', '#f59a8a']
+const DUSK_SKY: [string, string, string, string] = ['#2a3a86', '#f08a5a', '#ffe2b0', '#c05a7a']
+const NIGHT_SKY: [string, string, string, string] = ['#16224a', '#e8765c', '#fff0c8', '#8e4a66']
+/** An optional local picture for the Vice Sunset walls; the frame stays plain when the file is absent. */
+let wallArt: HTMLImageElement | null = null
+if (typeof Image !== 'undefined') {
+  const image = new Image()
+  image.onload = () => { wallArt = image }
+  image.src = './local/wall-art.png'
+}
+export const wallArtLoaded = (): boolean => wallArt !== null
+
+const VICE_SKY: Sky = {
+  night: NIGHT_SKY,
+  dawn: DAWN_SKY,
+  morning: DAY_SKY,
+  day: DAY_SKY,
+  sunset: SUNSET_SKY,
+  evening: DUSK_SKY
+}
 
 export function periodOfHour(hour: number): DayPeriod {
   return (['night', 'dawn', 'morning', 'day', 'sunset', 'evening'] as const)[
@@ -71,7 +96,7 @@ export function periodOfHour(hour: number): DayPeriod {
 
 /** The dark theme is the office at night, the light theme the office by day. */
 const NIGHT = {
-  flavor: 'orca' as 'orca' | 'dark' | 'light',
+  flavor: 'orca' as 'orca' | 'dark' | 'light' | 'vice',
   night: true,
   wall: '#3d4460',
   wallLow: '#333952',
@@ -88,6 +113,7 @@ const NIGHT = {
   frame: '#59617f',
   skyTop: '#182042',
   skyLow: '#27306a',
+  sky: undefined as Sky | undefined,
   shadow: 'rgba(0, 0, 0, 0.28)',
   name: '#ffffff',
   plate: 'rgba(14, 17, 28, 0.86)'
@@ -110,6 +136,7 @@ const DAY: Palette = {
   frame: '#fbf8f1',
   skyTop: '#7fc2f3',
   skyLow: '#bfe3fb',
+  sky: undefined,
   shadow: 'rgba(60, 40, 20, 0.2)',
   name: '#1f2328',
   plate: 'rgba(255, 252, 246, 0.92)'
@@ -139,7 +166,20 @@ export function paletteFor(choice: PaletteChoice, appDark: boolean): Palette {
     metalDark: tokens.border,
     frame: tokens.border,
     skyTop: dark ? '#242b43' : '#acd6f4',
-    skyLow: dark ? '#3c4a67' : '#d9efff'
+    skyLow: dark ? '#3c4a67' : '#d9efff',
+    ...(choice === 'vice-sunset'
+      ? {
+          flavor: 'vice' as const,
+          frame: '#2bb5b0',
+          sky: VICE_SKY,
+          desk: '#fffaf0',
+          deskLight: '#ffffff',
+          deskFront: '#6fd6c4',
+          deskLeg: '#b8a58a',
+          metal: '#d9b27c',
+          metalDark: '#a9804e'
+        }
+      : {})
   }
 }
 
@@ -299,6 +339,33 @@ export function decorationsFor(width: number, floor: number, furniture: WallFixt
   return placed
 }
 
+export type ViceProp = { name: 'rods' | 'scuba'; left: number; top: number; width: number; height: number }
+const VICE_PROPS: Array<Pick<ViceProp, 'name' | 'width' | 'height'>> = [
+  { name: 'rods', width: 12, height: 18 },
+  { name: 'scuba', width: 10, height: 18 }
+]
+
+/** Fishing rods and a dive set on the wall of a Vice Sunset room, in wall space clear of the door, window, coffee corner, wall art and plants; one is left out when the room is too narrow. */
+export function viceProps(width: number, floor: number, furniture: WallFixture[], decorations: Decoration[], plants: Decoration[]): ViceProp[] {
+  const gap = 2
+  const taken: Box[] = [
+    ...wallBoxes(floor, furniture),
+    ...[...decorations, ...plants].map((item) => ({ left: item.left - gap, right: item.left + item.width + gap, top: floor - 30, bottom: floor }))
+  ]
+  const placed: ViceProp[] = []
+  for (const spec of VICE_PROPS) {
+    const top = floor - 28
+    for (let left = 3; left + spec.width <= width - 3; left++) {
+      const bounds = { left: left - gap, right: left + spec.width + gap, top, bottom: top + spec.height }
+      if (taken.some((box) => intersect(bounds, box))) continue
+      placed.push({ ...spec, left, top })
+      taken.push(bounds)
+      break
+    }
+  }
+  return placed
+}
+
 /** Keep just the time window and coffee machine; compress both together in very narrow rooms. */
 export function wallFurniture(width: number): WallFixture[] {
   const gap = 2
@@ -364,6 +431,7 @@ const brush =
 
 /** White walls and a wooden floor in every palette, each tinted toward the palette's own wall so night stays night. */
 function dress(base: Palette, seed: number): Palette {
+  if (base.flavor === 'vice') return { ...base, wall: '#f9d3b4', wallLow: '#f08a75', trim: '#fff0d8', floor: '#f1e0c0', seam: '#e0c9a0' }
   const [plank, seam] = WOOD[base.night ? 'night' : 'day']
   const tone = ((seed >>> 3) % 3 - 1) * (base.night ? 0.06 : 0.035)
   const wall = base.night ? blend('#f4f5f9', base.wall, 0.55) : blend('#ffffff', base.wall, 0.12)
@@ -836,13 +904,32 @@ function thought(rect: Rect, kind: ActivityIcon, x: number, y: number, accent: s
   }
 }
 
-function drawDecoration(rect: Rect, item: Decoration, colors: Palette, accent: string): void {
+function drawDecoration(ctx: CanvasRenderingContext2D, rect: Rect, item: Decoration, colors: Palette, accent: string): void {
   const { name, left: x, top: y, width: w, height: h } = item
   const ink = '#24283a'
   const board = colors.night ? '#eceef2' : '#ffffff'
   const fill = (dx: number, dy: number, width: number, height: number, color: string): void =>
     rect(x + dx, y + dy, width, height, color)
-  if (name === 'plant') {
+  if (name === 'plant' && colors.flavor === 'vice') {
+    fill(1, 10, 5, 5, '#ff7ab8'); fill(0, 9, 7, 1, '#ffa6d1')
+    fill(3, 3, 1, 7, '#6b4a2e')
+    fill(0, 2, 7, 1, '#2fb67a'); fill(1, 1, 5, 1, '#46d39a'); fill(0, 3, 2, 1, '#2fb67a'); fill(5, 3, 2, 1, '#2fb67a'); fill(2, 0, 3, 1, '#46d39a')
+  } else if (name === 'painting' && colors.flavor === 'vice') {
+    const frame = { x: 0, y: -2, w: w - 1, h: 19 }
+    fill(frame.x, frame.y, frame.w, frame.h, '#ffffff'); fill(frame.x + 1, frame.y + 1, frame.w - 2, frame.h - 2, '#2bb5b0')
+    const inner = { x: frame.x + 2, y: frame.y + 2, w: frame.w - 4, h: frame.h - 4 }
+    fill(inner.x, inner.y, inner.w, inner.h, '#f6d9bf')
+    if (wallArt) {
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      const fit = Math.min(inner.w / wallArt.width, inner.h / wallArt.height)
+      const dw = wallArt.width * fit
+      const dh = wallArt.height * fit
+      ctx.drawImage(wallArt, x + inner.x + (inner.w - dw) / 2, y + inner.y + (inner.h - dh) / 2, dw, dh)
+    } else {
+      fill(inner.x + 1, inner.y + inner.h - 3, inner.w - 2, 1, '#f08a75'); fill(inner.x + inner.w - 4, inner.y + 2, 3, 3, '#ffb347')
+    }
+  } else if (name === 'plant') {
     // Original terracotta pot and leafy silhouette, standing on the floor.
     fill(1, 10, 5, 5, '#b5673f'); fill(0, 9, 7, 1, '#c97a4f')
     fill(3, 0, 1, 9, '#3f9a5a'); fill(0, 1, 3, 2, '#4fb56c')
@@ -903,6 +990,27 @@ function drawDecoration(rect: Rect, item: Decoration, colors: Palette, accent: s
       fill(5, yy + 1, 4, 1, colors.metalDark)
     }
 
+  }
+}
+
+function drawViceProp(rect: Rect, item: ViceProp): void {
+  const { name, left: x, top: y } = item
+  const fill = (dx: number, dy: number, width: number, height: number, color: string): void => rect(x + dx, y + dy, width, height, color)
+  if (name === 'rods') {
+    for (let step = 0; step < 17; step++) {
+      fill(1 + Math.floor(step * 0.45), 16 - step, 1, 1, '#8a5a32')
+      fill(10 - Math.floor(step * 0.35), 16 - step, 1, 1, '#2bb5b0')
+    }
+    fill(8, 0, 1, 5, '#9aa7b0'); fill(8, 5, 1, 1, '#f08a75')
+    fill(5, -0 + 1, 1, 4, '#9aa7b0'); fill(4, 5, 2, 1, '#f08a75')
+    fill(2, 13, 2, 2, '#fff0d8'); fill(3, 14, 1, 1, '#6b5546')
+    fill(9, 12, 2, 2, '#fff0d8'); fill(9, 13, 1, 1, '#6b5546')
+    fill(0, 17, 4, 1, '#6b5546'); fill(8, 17, 4, 1, '#6b5546')
+  } else {
+    fill(1, 3, 4, 14, '#2bb5b0'); fill(1, 7, 4, 1, '#ffffff'); fill(0, 4, 1, 12, '#1f8f8c'); fill(5, 4, 1, 12, '#1f8f8c')
+    fill(2, 1, 2, 2, '#c8c8cc'); fill(1, 3, 4, 1, '#e8e8ec'); fill(4, 0, 2, 1, '#c8c8cc')
+    fill(6, 1, 4, 4, '#f08a75'); fill(7, 2, 2, 2, '#bfe6ff'); fill(6, 5, 1, 1, '#f08a75')
+    fill(6, 7, 2, 6, '#ffd24a'); fill(5, 13, 4, 3, '#ffd24a'); fill(8, 7, 2, 6, '#f08a75'); fill(8, 13, 2, 3, '#f08a75')
   }
 }
 
@@ -1232,10 +1340,26 @@ export function draw(ctx: CanvasRenderingContext2D, view: View): PlacedBubble[] 
     rect(0, floor - 9, width, 9, colors.wallLow)
     rect(0, floor - 10, width, 1, colors.trim)
     rect(0, floor, width, bottom - floor, colors.floor)
-    for (let y = floor, board = 0; y < bottom; y += 7, board++) {
-      if ((board + room.seed) % 3 === 0) rect(0, y, width, 6, shade(colors.floor, colors.night ? 0.05 : -0.035))
-      rect(0, y + 6, width, 1, colors.seam)
-      for (let x = (board * 13) % 29; x < width; x += 29) rect(x, y, 1, 6, colors.seam)
+    if (colors.flavor === 'vice') {
+      const speck = ['#f4a7a0', '#9fdccf', '#f6d28b', '#b9c8f0']
+      for (let y = floor, row = 0; y < bottom; y += 8, row++) {
+        for (let x = 0, col = 0; x < width; x += 8, col++) {
+          if ((row + col) % 2 === 0) rect(x, y, 8, 8, shade(colors.floor, -0.04))
+          const h = hash(`${room.seed}:${row}:${col}`)
+          if (h % 4 === 0) rect(x + ((h >>> 4) % 6), y + ((h >>> 8) % 6), 1, 1, speck[(h >>> 12) % speck.length])
+        }
+        rect(0, y + 7, width, 1, colors.seam)
+      }
+    } else {
+      for (let y = floor, board = 0; y < bottom; y += 7, board++) {
+        if ((board + room.seed) % 3 === 0) rect(0, y, width, 6, shade(colors.floor, colors.night ? 0.05 : -0.035))
+        rect(0, y + 6, width, 1, colors.seam)
+        for (let x = (board * 13) % 29; x < width; x += 29) rect(x, y, 1, 6, colors.seam)
+      }
+    }
+    if (colors.flavor === 'vice') {
+      rect(0, top + room.head + 4, width, 2, '#2bb5b0')
+      rect(0, top + room.head + 6, width, 1, '#ffffff')
     }
     rect(0, floor - 2, width, 2, colors.trim)
     rect(0, floor, width, 2, colors.shadow)
@@ -1259,16 +1383,17 @@ export function draw(ctx: CanvasRenderingContext2D, view: View): PlacedBubble[] 
       if (to > from && bottom > top) rect(from, top, to - from, bottom - top, color)
     }
     rect(glass.x - 1, glass.y - 1, glass.w + 2, glass.h + 2, colors.frame)
-    const sky = {
+    const sky: Sky[DayPeriod] = colors.sky?.[view.period] ?? ({
       night: ['#15203e', '#374775', '#e8e4c6'],
       dawn: ['#9b647b', '#edb388', '#ffe0aa'],
       morning: ['#64a8dc', '#c1e5fb', '#fff0a6'],
       day: ['#4d9fe0', '#c5e8ff', '#fff4ac'],
       sunset: ['#a95655', '#efad72', '#ffe0a3'],
       evening: ['#46466f', '#a97091', '#f3e0c7']
-    }[view.period]
+    } as Sky)[view.period]
     rect(glass.x, glass.y, glass.w, glass.h, sky[0])
     const horizon = Math.floor(glass.h * 0.58)
+    if (sky[3]) rect(glass.x, glass.y + Math.floor(horizon * 0.45), glass.w, glass.h - Math.floor(horizon * 0.45), sky[3])
     rect(glass.x, glass.y + horizon, glass.w, glass.h - horizon, sky[1])
     const orb = glass.x + 2 + ((style >>> 2) % Math.max(1, glass.w - 6))
     const darkHours = view.period === 'night' || view.period === 'evening'
@@ -1297,7 +1422,17 @@ export function draw(ctx: CanvasRenderingContext2D, view: View): PlacedBubble[] 
         inGlass(cx + 2, glass.y + cy - 1, 3, 1, '#ffffff')
       }
     }
-    if ((style >>> 4) % 2 || darkHours) {
+    if (colors.sky) {
+      for (const [palmX, lean] of [[3, 1], [glass.w - 5, -1]]) {
+        const base = glass.y + glass.h
+        const leaf = view.period === 'day' || view.period === 'morning' || view.period === 'dawn' ? '#1f7a4a' : '#141d33'
+        for (let step = 0; step < 9; step++) inGlass(glass.x + palmX + Math.round((step * lean) / 4), base - step, 1, 1, leaf)
+        const crown = glass.x + palmX + 2 * lean
+        for (const [fx, fy, fw] of [[-3, 0, 7], [-2, -1, 5], [-4, 1, 2], [3, 1, 2], [-1, -2, 3]])
+          inGlass(crown + fx, base - 9 + fy, fw, 1, leaf)
+      }
+      inGlass(glass.x, glass.y + glass.h - 1, glass.w, 1, '#2bb5b0')
+    } else if ((style >>> 4) % 2 || darkHours) {
       // Some rooms look out on the city.
       for (const [block, tall] of [5, 8, 4, 7, 6].entries()) {
         const bx = glass.x + 1 + (block * 5) % Math.max(1, glass.w - 5)
@@ -1333,8 +1468,14 @@ export function draw(ctx: CanvasRenderingContext2D, view: View): PlacedBubble[] 
     rect(x + 1, floor - 7, 6, 6, shade(colors.deskFront, -0.1))
     ctx.restore()
 
+    if (colors.flavor === 'vice') {
+      const warm = 'rgba(255, 170, 80, 0.1)'
+      for (let band = 0; band < 3; band++) rect(webFixture.center - 12 - band * 4, floor + band * 9, 24 + band * 8, 9, warm)
+    }
+
     // Small seeded wall accents, placed only in bounds clear of the window and coffee corner.
-    for (const decoration of [...room.decorations, ...room.plants]) drawDecoration(rect, decoration, colors, theme.accent)
+    for (const decoration of [...room.decorations, ...room.plants]) drawDecoration(ctx, rect, decoration, colors, theme.accent)
+    if (colors.flavor === 'vice') for (const prop of viceProps(width, floor, room.furniture, room.decorations, room.plants)) drawViceProp(rect, prop)
 
     // The door agents come in and leave by; it stands ajar while someone is at it.
     const door = doorBox(floor)

@@ -1,7 +1,7 @@
 // The panel <-> worker contract, declared once: panel/main.ts and src/worker.ts both read it.
 
 export type AgentState = 'working' | 'blocked' | 'waiting' | 'done'
-export type PaletteChoice = 'orca' | 'catppuccin-mocha' | 'catppuccin-latte' | 'dracula' | 'github-dark' | 'github-light'
+export type PaletteChoice = 'orca' | 'catppuccin-mocha' | 'catppuccin-latte' | 'dracula' | 'github-dark' | 'github-light' | 'vice-sunset'
 
 /** What the person chose in Settings; kept in the plugin's storage under `prefs`. */
 export type Prefs = {
@@ -31,7 +31,7 @@ export const DEFAULT_PREFS: Prefs = { notifyBlocked: true, notifyDone: true, ani
 export const STUCK_CHOICES = [0, 10, 20, 30, 60]
 
 const PALETTE_CHOICES: PaletteChoice[] = [
-  'orca', 'catppuccin-mocha', 'catppuccin-latte', 'dracula', 'github-dark', 'github-light'
+  'orca', 'catppuccin-mocha', 'catppuccin-latte', 'dracula', 'github-dark', 'github-light', 'vice-sunset'
 ]
 
 /** Stored preferences, with the default for anything missing or of the wrong type. */

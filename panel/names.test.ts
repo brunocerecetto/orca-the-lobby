@@ -11,7 +11,7 @@ test('keeps friendly names stable regardless of snapshot order', () => {
 test('gives visible agents distinct friendly names', () => {
   const names = [...assignAgentNames(Array.from({ length: 50 }, (_, index) => `worker-${index}`)).values()]
   assert.equal(new Set(names).size, names.length)
-  assert.ok(names.every((name) => /^\p{Lu}\p{L}*( \p{Lu}\p{L}*)*$/u.test(name)))
+  assert.ok(names.every((name) => /^\p{Lu}[\p{L}'" -]*$/u.test(name)))
 })
 
 test('a colliding arrival before existing IDs does not rename them', () => {
@@ -66,17 +66,17 @@ test('a coordinator is also an agent flagged by the worker, and a lone agent is 
   assert.deepEqual([...coordinatorIds([])], [])
 })
 
-test('every coordinator is MR.Boss and takes no slot from the friendly names', () => {
+test('every coordinator is Brian Heder and takes no slot from the friendly names', () => {
   const ids = ['boss-a', 'boss-b', 'worker-1', 'worker-2']
   const names = assignAgentNames(ids, new Map(), new Set(['boss-a', 'boss-b']))
   assert.equal(names.get('boss-a'), BOSS_NAME)
   assert.equal(names.get('boss-b'), BOSS_NAME)
-  assert.equal(BOSS_NAME, 'MR.Boss')
+  assert.equal(BOSS_NAME, 'Brian Heder')
   assert.notEqual(names.get('worker-1'), BOSS_NAME)
   assert.deepEqual([...assignAgentNames(['worker-1', 'worker-2'])].filter(([id]) => id.startsWith('w')), [...names].filter(([id]) => id.startsWith('w')))
 })
 
-test('a stored MR.Boss for an agent that stopped coordinating gets a regular name', () => {
+test('a stored Brian Heder for an agent that stopped coordinating gets a regular name', () => {
   const names = assignAgentNames(['ex-boss'], new Map([['ex-boss', BOSS_NAME]]))
   assert.notEqual(names.get('ex-boss'), BOSS_NAME)
   assert.ok(names.get('ex-boss'))

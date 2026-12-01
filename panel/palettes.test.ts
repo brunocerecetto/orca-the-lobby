@@ -3,9 +3,9 @@ import { DEFAULT_PREFS } from '../src/protocol'
 import { contrastRatio, PALETTES, PALETTE_OPTIONS, paletteVariables } from './palettes'
 import { paletteFor } from './scene'
 
-test('offers Orca default and the five requested named palettes', () => {
+test('offers Orca default and the six named palettes', () => {
   assert.deepEqual(PALETTE_OPTIONS.map((option) => option.label), [
-    'Orca default', 'Catppuccin Mocha', 'Catppuccin Latte', 'Dracula', 'GitHub Dark', 'GitHub Light'
+    'Orca default', 'Catppuccin Mocha', 'Catppuccin Latte', 'Dracula', 'GitHub Dark', 'GitHub Light', 'Vice Sunset'
   ])
   assert.equal(DEFAULT_PREFS.palette, 'orca')
 })
@@ -38,4 +38,12 @@ test('scene palette uses explicit light and dark choices independent of the app 
   assert.equal(paletteFor('catppuccin-latte', true).night, false)
   assert.equal(paletteFor('github-dark', false).wall, PALETTES['github-dark'].background)
   assert.equal(paletteFor('github-light', true).wall, '#ededed')
+})
+
+test('Vice Sunset is a light palette with its own sky and readable accent', () => {
+  const vice = paletteFor('vice-sunset', false)
+  assert.equal(vice.night, false)
+  assert.equal(vice.sky?.sunset[1], '#ffa24d')
+  assert.equal(paletteFor('dracula', false).sky, undefined)
+  assert.ok(contrastRatio(PALETTES['vice-sunset'].accent, PALETTES['vice-sunset'].card) >= 4.5)
 })

@@ -4,7 +4,7 @@
 
 # The Lobby
 
-> Fork of [Lilykos/orca-the-lobby](https://github.com/Lilykos/orca-the-lobby) with Mexican agent names, `MR.Boss` for orchestration coordinators, and hidden Orca projects filtered out.
+> Fork of [Lilykos/orca-the-lobby](https://github.com/Lilykos/orca-the-lobby) with its own agent name list, `Brian Heder` for orchestration coordinators, and hidden Orca projects filtered out.
 
 **Every agent in every worktree, in one live view. Find who needs you, review finished results locally, and keep the pixel-art Office in view.**
 
@@ -119,7 +119,7 @@ Controls that cannot work for an agent are left out. A blocked agent says it nee
 
 **Local data** explains the observation journal and privacy limits. **Clear activity history** asks you to Cancel or confirm Clear before deleting it, then reports the result. The compact About footer links to the guide, GitHub, What's new and issue reporting, and shows the installed version.
 
-Palette choices are Orca default (follows the app theme), Catppuccin Mocha / Latte, Dracula and GitHub Dark / Light; status colors keep their meaning. The shared banner starts visible. Animation also respects system reduced-motion preferences. The Office and Activity room order follows the sidebar unless you set a manual order.
+Palette choices are Orca default (follows the app theme), Catppuccin Mocha / Latte, Dracula, GitHub Dark / Light and Vice Sunset; status colors keep their meaning. The shared banner starts visible. Animation also respects system reduced-motion preferences. The Office and Activity room order follows the sidebar unless you set a manual order.
 
 New installations start in Attention. An upgrade with existing 1.2 data opens Office first. After that, the last functional view is remembered; Settings is not remembered as a startup view. Comfortable density is the migration default.
 

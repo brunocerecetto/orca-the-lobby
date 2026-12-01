@@ -1,16 +1,25 @@
 import type { AgentView } from '../src/protocol'
 
-export const BOSS_NAME = 'MR.Boss'
+export const BOSS_NAME = 'Brian Heder'
 
-const FRIENDLY_NAMES = [
-  'José Guadalupe', 'Juan Pablo', 'Cuauhtémoc', 'Jesús', 'José Luis', 'Pancho', 'Guadalupe', 'Moctezuma',
-  'Chuy', 'José María', 'Xóchitl', 'Socorro', 'Lupita', 'Itzel', 'Citlali', 'Quetzalcóatl',
-  'Emiliano', 'Maximiliano', 'Santiago', 'Alejandro', 'Berenice', 'Esmeralda', 'María Fernanda', 'Frida',
-  'Yolanda', 'Genoveva', 'Carmelita', 'Juan Carlos', 'Rigoberto', 'Margarito', 'Ezequiel', 'Rogelio',
-  'Armando', 'Octavio', 'Valentín', 'Hilario', 'Brayan', 'Kevin', 'Brandon', 'Yahir',
-  'Fernanda', 'Nayeli', 'Tonantzin', 'Marisol', 'Alejandra', 'Fátima', 'Consuelo', 'Dolores',
-  'Ernesto', 'Genaro'
+const NAMES = [
+  'Jason Duval', 'Lucia Caminos', 'Cal Hampton', 'Brian Heder',
+  'Lori Heder', 'Boobie Ike', "Dre'Quan Priest", 'Bae-Luxe',
+  'Roxy Rashad', 'Raul Bautista', 'Donnie', 'Wyman',
+  'Vicki', 'Dunk', 'Moses "Mo" Watkins', 'Billy',
+  'Bret Vogel', 'Tyrone Russo', 'Mia Caminos', 'Papa Audacity',
+  'Yago Jiménez', 'Yasmani Cabrera', 'Randy Kozlov', 'Benedict Halifax',
+  'Karim', 'Raymond', 'Felipe', 'Valentina',
+  'Nicole Park', 'Abraham Gonzalez', 'Francisco "Cisco" Delgado', 'Nathan "Nate" Bozer',
+  'Raina Koleva', 'Kordell Grant', 'Andrés de León', 'Petra Navarro',
+  'César Navarro', 'Gustavo Herrera', 'KD', 'Rafa de León Navarro',
+  'Omar Dawoud', 'Dardan', 'Giorgio Gallo', 'Vinny Capsik',
+  'Liz Jackson', 'Kevin Kueh', 'Captain Aldo Méndez', 'Pilot Pete',
+  'Linda', 'Andrea', 'DWNPLY', 'The Hitman',
+  'Deputy Sarah Fitzroy'
 ]
+
+const FRIENDLY_NAMES = NAMES.filter((name) => name !== BOSS_NAME)
 
 const hash = (text: string): number => {
   let value = 2166136261

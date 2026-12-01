@@ -49,6 +49,7 @@ import {
   lookOf,
   observedActivity,
   paletteFor,
+  wallArtLoaded,
   bubbleFor,
   pick,
   pickBubble,
@@ -2214,6 +2215,7 @@ function frame(): void {
     hovered,
     dark,
     prefs.palette,
+    wallArtLoaded(),
     [...bubbles].map(([id, said]) => [id, said.text, said.tone])
   ])
   if (!moved && state === painted) return

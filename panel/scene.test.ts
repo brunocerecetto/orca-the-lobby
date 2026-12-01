@@ -7,6 +7,7 @@ import {
   bubbleFor,
   bubbleHeight,
   decorationsFor,
+  viceProps,
   doorBox,
   draw,
   palette,
@@ -189,6 +190,33 @@ test('anchors stable decor to wall or floor with bounds clear of fixtures and ag
     }
   }
   assert.ok(allKinds.size >= 6, 'the seeded room pool uses varied decor types')
+})
+
+test('Vice Sunset wall props stay on the wall, inside the room and clear of every fixture and decoration', () => {
+  const overlaps = (a: { left: number; right: number; top: number; bottom: number }, b: { left: number; right: number; top: number; bottom: number }): boolean =>
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+  let placedAny = false
+  for (const width of [40, 56, 72, 96, 140, 190, 320]) {
+    const people = Array.from({ length: 4 }, (_, index) => ({ ...agent(`prop-${width}-${index}`, 'working'), projectId: `prop-room-${width}` }))
+    const room = layout(office(people), width, 2, new Map()).rooms[0]
+    const props = viceProps(width, room.floor, room.furniture, room.decorations, room.plants)
+    const boxes = [
+      doorBox(room.floor),
+      ...room.furniture.map((item) => ({ left: item.left, right: item.right, top: room.floor + (item.name === 'web' ? -29 : -21), bottom: room.floor + (item.name === 'web' ? -7 : 0) })),
+      ...[...room.decorations, ...room.plants].map((item) => ({ left: item.left, right: item.left + item.width, top: item.top, bottom: item.top + item.height }))
+    ]
+    for (const [index, prop] of props.entries()) {
+      placedAny = true
+      const bounds = { left: prop.left, right: prop.left + prop.width, top: prop.top, bottom: prop.top + prop.height }
+      assert.ok(bounds.left >= 0 && bounds.right <= width, `${width}px prop stays in room`)
+      assert.ok(bounds.top >= room.top + room.head && bounds.bottom <= room.floor - 9, `${width}px prop hangs above the lower wall`)
+      for (const box of boxes) assert.equal(overlaps(bounds, box), false, `${width}px prop clears fixtures and decor`)
+      for (const other of props.slice(index + 1)) assert.equal(overlaps(bounds, { left: other.left, right: other.left + other.width, top: other.top, bottom: other.top + other.height }), false)
+    }
+    if (width >= 190) assert.ok(props.length >= 1, `${width}px room hangs at least one prop`)
+    if (width >= 320) assert.equal(props.length, 2, `${width}px room fits both props`)
+  }
+  assert.ok(placedAny)
 })
 
 test('finished agents gather by the actual coffee machine in stable, varied spots', () => {
@@ -529,7 +557,7 @@ test('the door stays clear of the window and coffee machine at every width', () 
   }
 })
 
-test('MR.Boss sits at his own spot below the worker rows and the workers keep their desks', () => {
+test('Brian Heder sits at his own spot below the worker rows and the workers keep their desks', () => {
   for (const width of [96, 140, 190, 320]) {
     const workers = Array.from({ length: 7 }, (_, index) => agent(`w-${index}`, 'working'))
     const boss = agent('boss', 'working')
@@ -665,7 +693,7 @@ test('plants stand by the door, between desks and by the boss, clear of desks, s
 test('every name sits on a plate that contrasts with it, stays inside its seat pitch and never overlaps a neighbour', () => {
   for (const dark of [false, true]) {
     const colors = palette(dark)
-    const long = ['María Fernanda', 'José Guadalupe', 'Quetzalcóatl', 'Juan Carlos', 'Kevin', 'Itzel']
+    const long = ['Captain Aldo Méndez', 'Deputy Sarah Fitzroy', 'Francisco "Cisco" Delgado', 'Rafa de León Navarro', 'Kevin Kueh', 'Linda']
     const agents = long.map((name, index) => agent(`w${index}`, 'working'))
     const names = new Map(agents.map((worker, index) => [worker.id, long[index]]))
     const { rooms } = layout(office(agents), 190, 2, new Map(), names)

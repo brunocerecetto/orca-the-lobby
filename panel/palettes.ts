@@ -41,6 +41,11 @@ export const PALETTES: Record<PaletteChoice, PaletteTokens> = {
     label: 'GitHub Light', mode: 'light',
     background: '#ffffff', foreground: '#1f2328', muted: '#656d76',
     card: '#f6f8fa', border: '#d1d9e0', accent: '#0969da'
+  },
+  'vice-sunset': {
+    label: 'Vice Sunset', mode: 'light',
+    background: '#f6ead6', foreground: '#2b1d16', muted: '#6b5546',
+    card: '#fff7ea', border: '#e2c9a4', accent: '#b5361f'
   }
 }
 

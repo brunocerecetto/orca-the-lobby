@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- MR.Boss is any agent that has written to a worker's dispatch (or the only agent in the Office), stays at the boss desk even when done, and is recognized with no worker live.
+- Add the **Vice Sunset** palette: a light, sunny Miami art-deco look with peach stucco walls, one turquoise deco band, a warm terrazzo floor, cream desks with mint fronts, palms, and a window that goes from blue day to a coral-and-navy dusk. If `panel/local/wall-art.png` exists (gitignored, never shipped) it hangs as the framed picture; without it the frame stays plain.
+- Brian Heder is any agent that has written to a worker's dispatch (or the only agent in the Office), stays at the boss desk even when done, and is recognized with no worker live.
 
 ## 1.3.0 — 2026-11-21
 

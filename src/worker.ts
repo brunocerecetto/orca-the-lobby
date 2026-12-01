@@ -68,7 +68,7 @@ const STORED = 'office'
 const REVIEWED = 'attention.reviewed'
 const NOTIFICATION_POLICY = 'notification.policy'
 type InstallationKind = 'fresh' | 'legacy' | 'unknown'
-const PALETTES = ['orca', 'catppuccin-mocha', 'catppuccin-latte', 'dracula', 'github-dark', 'github-light'] as const
+const PALETTES = ['orca', 'catppuccin-mocha', 'catppuccin-latte', 'dracula', 'github-dark', 'github-light', 'vice-sunset'] as const
 function checkedPrefsPatch(value: unknown): Partial<Prefs> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const patch = value as Record<string, unknown>
