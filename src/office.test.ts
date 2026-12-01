@@ -132,6 +132,18 @@ test('projects explicit workspace context and omits labels without reported meta
   assert.equal(workspaceContext({ ...agent, hostName: null }, snapshot).host, 'host-a')
 })
 
+test('a pane stored under both its terminal id and its pane key shows once after the roster', () => {
+  const first = createOffice()
+  applyStatus(first, status('working', 1000))
+  const stored = JSON.parse(JSON.stringify(snapshot(first)))
+  stored.agents.push({ ...stored.agents[0], id: 'pane-1' })
+  const office = createOffice()
+  restore(office, stored, 2000)
+  assert.equal(snapshot(office).agents.length, 2)
+  applyRoster(office, [{ path: '/w1', agents: [{ paneKey: 'pane-1', state: 'working' }] }], 3000)
+  assert.equal(snapshot(office).agents.length, 1)
+})
+
 test('completion identity survives event, roster, restart and a late source timestamp', () => {
   const office = createOffice()
   office.attentionTracking = true
